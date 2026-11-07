@@ -1,56 +1,56 @@
 import {
   CORE_DRILLS,
   DRILL_TYPES,
+  STANDARD_DRILLS,
+  NEGATIVE_DRILLS,
   type ActiveSession,
   type DrillType,
   type OnboardingPreferences,
   type Settings,
   type TrainingMode,
-} from './nimble-types';
-import { emptyDrillCounts, reconstructQuestion } from './questions';
-import { distributeFocusedDurations } from './session-engine';
+} from "./nimble-types";
+import { emptyDrillCounts, reconstructQuestion } from "./questions";
+import { distributeFocusedDurations } from "./session-engine";
 
-export const ACTIVE_SESSION_KEY = 'nimble.active-session.v1';
-export const SETTINGS_KEY = 'nimble.settings.v1';
-export const MODE_KEY = 'nimble.last-mode.v1';
-export const ONBOARDING_KEY = 'nimble.onboarding.v3';
+export const ACTIVE_SESSION_KEY = "nimble.active-session.v1";
+export const SETTINGS_KEY = "nimble.settings.v1";
+export const MODE_KEY = "nimble.last-mode.v1";
+export const ONBOARDING_KEY = "nimble.onboarding.v4";
 export const DEFAULT_SETTINGS: Settings = {
   slowThresholdSeconds: 5,
   sound: false,
-  appearance: 'system',
+  appearance: "system",
 };
 export const DEFAULT_ONBOARDING: OnboardingPreferences = {
-  trainingMode: 'focused',
+  trainingMode: "focused",
   enabledDrills: [...DRILL_TYPES],
-  customDrills: [...DRILL_TYPES],
-  freeDrills: [...DRILL_TYPES],
+  customDrills: [...STANDARD_DRILLS],
+  freeDrills: [...STANDARD_DRILLS],
 };
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const isDrill = (value: unknown): value is DrillType =>
-  typeof value === 'string' &&
-  (DRILL_TYPES as readonly string[]).includes(value);
+  typeof value === "string" && (DRILL_TYPES as readonly string[]).includes(value);
 
 export function loadOnboardingPreferences(
-  storage: Pick<Storage, 'getItem'>,
+  storage: Pick<Storage, "getItem">,
 ): OnboardingPreferences {
   try {
+    const current = storage.getItem(ONBOARDING_KEY);
     const parsed = JSON.parse(
-      storage.getItem(ONBOARDING_KEY) ??
-        storage.getItem('nimble.onboarding.v2') ??
-        'null',
+      current ?? storage.getItem("nimble.onboarding.v3") ?? storage.getItem("nimble.onboarding.v2") ?? "null",
     ) as Partial<OnboardingPreferences> | null;
     const enabled = parsed?.enabledDrills?.filter(isDrill);
     return {
       trainingMode:
-        parsed?.trainingMode === 'mixed' ||
-        parsed?.trainingMode === 'custom' ||
-        parsed?.trainingMode === 'free'
+        parsed?.trainingMode === "mixed" ||
+        parsed?.trainingMode === "custom" ||
+        parsed?.trainingMode === "free"
           ? parsed.trainingMode
-          : parsed?.trainingMode === 'focused'
-            ? 'focused'
+          : parsed?.trainingMode === "focused"
+            ? "focused"
             : getRememberedMode(storage),
       enabledDrills: enabled?.length
-        ? [...new Set(enabled)]
+        ? [...new Set(current ? enabled : [...enabled, ...NEGATIVE_DRILLS])]
         : [...DEFAULT_ONBOARDING.enabledDrills],
       customDrills: parsed?.customDrills?.filter(isDrill).length
         ? [...new Set(parsed.customDrills.filter(isDrill))]
@@ -67,69 +67,53 @@ export function loadOnboardingPreferences(
     return {
       ...DEFAULT_ONBOARDING,
       enabledDrills: [...DRILL_TYPES],
-      customDrills: [...DRILL_TYPES],
-      freeDrills: [...DRILL_TYPES],
+      customDrills: [...STANDARD_DRILLS],
+      freeDrills: [...STANDARD_DRILLS],
     };
   }
 }
 
 export function saveOnboardingPreferences(
-  storage: Pick<Storage, 'setItem'>,
+  storage: Pick<Storage, "setItem">,
   value: OnboardingPreferences,
 ) {
   storage.setItem(ONBOARDING_KEY, JSON.stringify(value));
   storage.setItem(MODE_KEY, value.trainingMode);
 }
-export function getRememberedMode(
-  storage: Pick<Storage, 'getItem'>,
-): TrainingMode {
+export function getRememberedMode(storage: Pick<Storage, "getItem">): TrainingMode {
   const value = storage.getItem(MODE_KEY);
-  return value === 'mixed' || value === 'custom' || value === 'free'
-    ? value
-    : 'focused';
+  return value === "mixed" || value === "custom" || value === "free" ? value : "focused";
 }
-export function rememberMode(
-  storage: Pick<Storage, 'setItem'>,
-  mode: TrainingMode,
-) {
+export function rememberMode(storage: Pick<Storage, "setItem">, mode: TrainingMode) {
   storage.setItem(MODE_KEY, mode);
 }
-export function loadSettings(storage: Pick<Storage, 'getItem'>): Settings {
+export function loadSettings(storage: Pick<Storage, "getItem">): Settings {
   try {
     return {
       ...DEFAULT_SETTINGS,
-      ...JSON.parse(storage.getItem(SETTINGS_KEY) ?? '{}'),
+      ...JSON.parse(storage.getItem(SETTINGS_KEY) ?? "{}"),
     };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
-export function saveSettings(
-  storage: Pick<Storage, 'setItem'>,
-  settings: Settings,
-) {
+export function saveSettings(storage: Pick<Storage, "setItem">, settings: Settings) {
   storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
-export function saveActiveSession(
-  storage: StorageLike,
-  session: ActiveSession,
-) {
+export function saveActiveSession(storage: StorageLike, session: ActiveSession) {
   storage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(session));
 }
 
-export function loadActiveSession(
-  storage: Pick<Storage, 'getItem'>,
-): ActiveSession | null {
+export function loadActiveSession(storage: Pick<Storage, "getItem">): ActiveSession | null {
   try {
-    const parsed = JSON.parse(
-      storage.getItem(ACTIVE_SESSION_KEY) ?? 'null',
-    ) as Record<string, unknown> | null;
+    const parsed = JSON.parse(storage.getItem(ACTIVE_SESSION_KEY) ?? "null") as Record<
+      string,
+      unknown
+    > | null;
     if (
       !parsed ||
       !Array.isArray(parsed.responses) ||
-      !['focused', 'mixed', 'custom', 'free'].includes(
-        String(parsed.trainingMode),
-      )
+      !["focused", "mixed", "custom", "free"].includes(String(parsed.trainingMode))
     )
       return null;
     if (
@@ -148,7 +132,7 @@ export function loadActiveSession(
     if (parsed.version !== 1) return null;
     const legacy = parsed as unknown as Omit<
       ActiveSession,
-      'version' | 'enabledDrills' | 'focusedDurationsMs'
+      "version" | "enabledDrills" | "focusedDurationsMs"
     >;
     const current = reconstructQuestion(
       legacy.currentQuestion.drillType,
@@ -176,6 +160,6 @@ export function loadActiveSession(
     return null;
   }
 }
-export function clearActiveSession(storage: Pick<Storage, 'removeItem'>) {
+export function clearActiveSession(storage: Pick<Storage, "removeItem">) {
   storage.removeItem(ACTIVE_SESSION_KEY);
 }

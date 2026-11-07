@@ -25,9 +25,9 @@ function memoryStorage() {
 }
 
 describe('onboarding and recovery state', () => {
-  it('defaults to all seven drills and remembers choices without auto-starting', () => {
+  it('defaults to all drills and remembers choices without auto-starting', () => {
     const storage = memoryStorage();
-    expect(loadOnboardingPreferences(storage).enabledDrills).toHaveLength(7);
+    expect(loadOnboardingPreferences(storage).enabledDrills).toHaveLength(11);
     saveOnboardingPreferences(storage, {
       trainingMode: 'mixed',
       enabledDrills: ['decimalDivision', 'decimalMultiplication'],
@@ -67,4 +67,20 @@ describe('onboarding and recovery state', () => {
     saveActiveSession(storage, active);
     expect(loadActiveSession(storage)).toEqual(active);
   });
+});
+
+it('adds negative drills to existing Focused and Mixed choices only once', () => {
+  const storage = memoryStorage();
+  storage.setItem('nimble.onboarding.v3', JSON.stringify({
+    trainingMode: 'focused', enabledDrills: ['addition'],
+    customDrills: ['subtraction'], freeDrills: ['multiplication'],
+  }));
+  const upgraded = loadOnboardingPreferences(storage);
+  expect(upgraded.enabledDrills).toEqual([
+    'addition', 'negativeAddition', 'negativeSubtraction', 'negativeMultiplication', 'negativeDivision',
+  ]);
+  expect(upgraded.customDrills).toEqual(['subtraction']);
+  expect(upgraded.freeDrills).toEqual(['multiplication']);
+  saveOnboardingPreferences(storage, { ...upgraded, enabledDrills: ['addition'] });
+  expect(loadOnboardingPreferences(storage).enabledDrills).toEqual(['addition']);
 });

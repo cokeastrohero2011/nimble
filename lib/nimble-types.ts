@@ -1,50 +1,63 @@
 export const DRILL_TYPES = [
-  'addition',
-  'multiplication',
-  'subtraction',
-  'bonds10',
-  'bonds100',
-  'decimalDivision',
-  'decimalMultiplication',
+  "addition",
+  "multiplication",
+  "subtraction",
+  "bonds10",
+  "bonds100",
+  "decimalDivision",
+  "decimalMultiplication",
+  "negativeAddition",
+  "negativeSubtraction",
+  "negativeMultiplication",
+  "negativeDivision",
 ] as const;
 
 export type DrillType = (typeof DRILL_TYPES)[number];
-export type TrainingMode = 'focused' | 'mixed' | 'custom' | 'free';
-export type Appearance = 'light' | 'dark' | 'system';
+export type TrainingMode = "focused" | "mixed" | "custom" | "free";
+export type Appearance = "light" | "dark" | "system";
 export type DecimalFactor = 10 | 100 | 1000;
 
 export const CORE_DRILLS: readonly DrillType[] = [
-  'addition',
-  'multiplication',
-  'subtraction',
-  'bonds10',
-  'bonds100',
+  "addition",
+  "multiplication",
+  "subtraction",
+  "bonds10",
+  "bonds100",
 ];
-export const DECIMAL_DRILLS: readonly DrillType[] = [
-  'decimalDivision',
-  'decimalMultiplication',
+export const DECIMAL_DRILLS: readonly DrillType[] = ["decimalDivision", "decimalMultiplication"];
+
+export const NEGATIVE_DRILLS: readonly DrillType[] = [
+  "negativeAddition",
+  "negativeSubtraction",
+  "negativeMultiplication",
+  "negativeDivision",
 ];
+export const STANDARD_DRILLS: readonly DrillType[] = [...CORE_DRILLS, ...DECIMAL_DRILLS];
 
 export const DRILL_LABELS: Record<DrillType, string> = {
-  addition: 'Addition',
-  multiplication: 'Multiplication',
-  subtraction: 'Subtraction',
-  bonds10: 'Bonds to 10',
-  bonds100: 'Bonds to 100',
-  decimalDivision: 'Decimal Division',
-  decimalMultiplication: 'Decimal Multiplication',
+  addition: "Addition",
+  multiplication: "Multiplication",
+  subtraction: "Subtraction",
+  bonds10: "Bonds to 10",
+  bonds100: "Bonds to 100",
+  decimalDivision: "Decimal Division",
+  decimalMultiplication: "Decimal Multiplication",
+  negativeAddition: "Negative Addition",
+  negativeSubtraction: "Negative Subtraction",
+  negativeMultiplication: "Negative Multiplication",
+  negativeDivision: "Negative Division",
 };
 
 export type Operands = {
   a: number;
   b: number;
-  missingSide?: 'left' | 'right';
+  missingSide?: "left" | "right";
   decimalValue?: string;
   factor?: DecimalFactor;
 };
 
 export type QuestionMetadata = {
-  decimalOperation?: 'division' | 'multiplication';
+  decimalOperation?: "division" | "multiplication";
   decimalFactor?: DecimalFactor;
   strategyTags: string[];
 };

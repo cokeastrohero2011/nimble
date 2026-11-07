@@ -1,13 +1,6 @@
-'use client';
+"use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,21 +12,20 @@ import {
   Square,
   Timer,
   X,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  MAX_ANSWER_ATTEMPTS,
-  resolveAnswerAttempt,
-} from '@/lib/answer-attempts';
-import { AutoSubmitController } from '@/lib/auto-submit';
-import { Input } from '@/components/ui/input';
-import { sanitizeDecimalInput } from '@/lib/decimal';
-import { Switch } from '@/components/ui/switch';
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { MAX_ANSWER_ATTEMPTS, resolveAnswerAttempt } from "@/lib/answer-attempts";
+import { AutoSubmitController } from "@/lib/auto-submit";
+import { Input } from "@/components/ui/input";
+import { sanitizeDecimalInput } from "@/lib/decimal";
+import { Switch } from "@/components/ui/switch";
 import {
   CORE_DRILLS,
   DECIMAL_DRILLS,
   DRILL_LABELS,
   DRILL_TYPES,
+  STANDARD_DRILLS,
+  NEGATIVE_DRILLS,
   type ActiveSession,
   type DrillType,
   type HistoryItem,
@@ -43,18 +35,14 @@ import {
   type SessionPayload,
   type Settings,
   type TrainingMode,
-} from '@/lib/nimble-types';
+} from "@/lib/nimble-types";
 import {
   chooseMixedDrill,
   emptyDrillCounts,
   generateQuestion,
   questionUsesOne,
-} from '@/lib/questions';
-import {
-  calculateReport,
-  classifyPracticeReason,
-  isSlowResponse,
-} from '@/lib/report';
+} from "@/lib/questions";
+import { calculateReport, classifyPracticeReason, isSlowResponse } from "@/lib/report";
 import {
   activeElapsedMs,
   distributeFocusedDurations,
@@ -63,7 +51,7 @@ import {
   pauseActiveSession,
   resumeActiveSession,
   SESSION_DURATION_MS,
-} from '@/lib/session-engine';
+} from "@/lib/session-engine";
 import {
   clearActiveSession,
   loadActiveSession,
@@ -72,38 +60,32 @@ import {
   saveActiveSession,
   saveOnboardingPreferences,
   saveSettings,
-} from '@/lib/local-state';
+} from "@/lib/local-state";
 
-type View =
-  | 'home'
-  | 'onboarding'
-  | 'session'
-  | 'history'
-  | 'settings'
-  | 'report';
+type View = "home" | "onboarding" | "session" | "history" | "settings" | "report";
 
 const newId = () => crypto.randomUUID();
 const formatSeconds = (ms: number) => `${(ms / 1000).toFixed(1)} sec`;
 const formatClock = (ms: number) => {
   const total = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 };
 const formatDate = (date: string, long = false) =>
   new Intl.DateTimeFormat(
     undefined,
     long
-      ? { month: 'long', day: 'numeric', year: 'numeric' }
-      : { month: 'short', day: 'numeric', year: 'numeric' },
+      ? { month: "long", day: "numeric", year: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
   ).format(new Date(date));
 const percent = (value: number) => `${Math.round(value)}%`;
 const modeLabel = (mode: TrainingMode) =>
-  mode === 'custom'
-    ? 'Custom 10-Min'
-    : mode === 'free'
-      ? 'Free Practice'
-      : mode === 'focused'
-        ? 'Focused'
-        : 'Mixed';
+  mode === "custom"
+    ? "Custom 10-Min"
+    : mode === "free"
+      ? "Free Practice"
+      : mode === "focused"
+        ? "Focused"
+        : "Mixed";
 const sameLocalDay = (value: string, date = new Date()) => {
   const candidate = new Date(value);
   return (
@@ -113,15 +95,11 @@ const sameLocalDay = (value: string, date = new Date()) => {
   );
 };
 const questionKey = (question: Question | ResponseRecord) =>
-  `${question.drillType}:${question.operands.a}:${question.operands.b}:${question.operands.missingSide ?? ''}:${question.operands.decimalValue ?? ''}:${question.operands.factor ?? ''}`;
+  `${question.drillType}:${question.operands.a}:${question.operands.b}:${question.operands.missingSide ?? ""}:${question.operands.decimalValue ?? ""}:${question.operands.factor ?? ""}`;
 
 function Logo() {
   return (
-    <button
-      className="wordmark"
-      onClick={() => location.reload()}
-      aria-label="Nimble home"
-    >
+    <button className="wordmark" onClick={() => location.reload()} aria-label="Nimble home">
       Nimble
     </button>
   );
@@ -137,15 +115,15 @@ function Shell({
   compact?: boolean;
 }) {
   return (
-    <div className={compact ? 'app-shell compact' : 'app-shell'}>
+    <div className={compact ? "app-shell compact" : "app-shell"}>
       <header className="topbar">
         <Logo />
         {!compact && (
           <nav aria-label="Primary navigation">
-            <button onClick={() => onNavigate('history')}>
+            <button onClick={() => onNavigate("history")}>
               <History /> History
             </button>
-            <button onClick={() => onNavigate('settings')}>
+            <button onClick={() => onNavigate("settings")}>
               <SettingsIcon /> Settings
             </button>
           </nav>
@@ -157,39 +135,33 @@ function Shell({
 }
 
 export function NimbleApp() {
-  const [view, setView] = useState<View>('home');
-  const [mode, setMode] = useState<TrainingMode>('focused');
-  const [enabledDrills, setEnabledDrills] = useState<DrillType[]>([
-    ...DRILL_TYPES,
-  ]);
-  const [customDrills, setCustomDrills] = useState<DrillType[]>([
-    ...DRILL_TYPES,
-  ]);
-  const [freeDrills, setFreeDrills] = useState<DrillType[]>([...DRILL_TYPES]);
+  const [view, setView] = useState<View>("home");
+  const [mode, setMode] = useState<TrainingMode>("focused");
+  const [enabledDrills, setEnabledDrills] = useState<DrillType[]>([...DRILL_TYPES]);
+  const [customDrills, setCustomDrills] = useState<DrillType[]>([...STANDARD_DRILLS]);
+  const [freeDrills, setFreeDrills] = useState<DrillType[]>([...STANDARD_DRILLS]);
   const [settings, setSettingsState] = useState<Settings>({
     slowThresholdSeconds: 5,
     sound: false,
-    appearance: 'system',
+    appearance: "system",
   });
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyError, setHistoryError] = useState('');
+  const [historyError, setHistoryError] = useState("");
   const [active, setActive] = useState<ActiveSession | null>(null);
   const [report, setReport] = useState<Report | null>(null);
-  const [saveWarning, setSaveWarning] = useState('');
+  const [saveWarning, setSaveWarning] = useState("");
   const [recovered, setRecovered] = useState(false);
   const initialized = useRef(false);
 
   const loadHistory = useCallback(async () => {
     try {
-      const response = await fetch('/api/sessions');
-      if (!response.ok) throw new Error('History request failed');
+      const response = await fetch("/api/sessions");
+      if (!response.ok) throw new Error("History request failed");
       const data = (await response.json()) as { sessions: HistoryItem[] };
       setHistory(data.sessions);
-      setHistoryError('');
+      setHistoryError("");
     } catch {
-      setHistoryError(
-        'History will appear after the local D1 database is ready.',
-      );
+      setHistoryError("History will appear after the local D1 database is ready.");
     }
   }, []);
 
@@ -202,7 +174,7 @@ export function NimbleApp() {
         startedAt: session.startedAt,
         completedAt: new Date().toISOString(),
         durationMs:
-          session.trainingMode === 'free'
+          session.trainingMode === "free"
             ? Math.round(activeElapsedMs(session, Date.now()))
             : SESSION_DURATION_MS,
         slowThresholdMs: session.slowThresholdMs,
@@ -211,15 +183,14 @@ export function NimbleApp() {
       const localReport = calculateReport(payload);
       setActive(null);
       setReport(localReport);
-      setView('report');
+      setView("report");
       try {
-        const response = await fetch('/api/sessions', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
+        const response = await fetch("/api/sessions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!response.ok && response.status !== 409)
-          throw new Error('Save failed');
+        if (!response.ok && response.status !== 409) throw new Error("Save failed");
         const reportResponse =
           response.status === 409
             ? await fetch(`/api/sessions/${encodeURIComponent(payload.id)}`)
@@ -229,11 +200,11 @@ export function NimbleApp() {
           setReport(saved.report);
         }
         clearActiveSession(localStorage);
-        setSaveWarning('');
+        setSaveWarning("");
         void loadHistory();
       } catch {
         setSaveWarning(
-          'Your report is safe on this device, but it has not reached D1 yet. Reopen Nimble to retry.',
+          "Your report is safe on this device, but it has not reached D1 yet. Reopen Nimble to retry.",
         );
       }
     },
@@ -255,23 +226,18 @@ export function NimbleApp() {
     if (stored) {
       setRecovered(true);
       if (
-        stored.trainingMode !== 'free' &&
+        stored.trainingMode !== "free" &&
         stored.pausedAtEpochMs === undefined &&
         Date.now() >= stored.deadlineEpochMs
       )
         void finishSession(stored);
       else {
         const index =
-          stored.trainingMode === 'focused'
-            ? focusedDrillIndex(
-                activeElapsedMs(stored, Date.now()),
-                stored.focusedDurationsMs,
-              )
+          stored.trainingMode === "focused"
+            ? focusedDrillIndex(activeElapsedMs(stored, Date.now()), stored.focusedDurationsMs)
             : stored.currentDrillIndex;
         let restored =
-          index === stored.currentDrillIndex
-            ? stored
-            : transitionFocused(stored, index);
+          index === stored.currentDrillIndex ? stored : transitionFocused(stored, index);
         if (questionUsesOne(restored.currentQuestion)) {
           const drill = restored.currentQuestion.drillType;
           restored = {
@@ -282,7 +248,7 @@ export function NimbleApp() {
           saveActiveSession(localStorage, restored);
         }
         setActive(restored);
-        setView('session');
+        setView("session");
       }
     }
   }, [finishSession, loadHistory]);
@@ -290,36 +256,29 @@ export function NimbleApp() {
   useEffect(() => {
     const apply = () => {
       const dark =
-        settings.appearance === 'dark' ||
-        (settings.appearance === 'system' &&
-          matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.classList.toggle('dark', dark);
+        settings.appearance === "dark" ||
+        (settings.appearance === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", dark);
     };
     apply();
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
   }, [settings.appearance]);
 
   const navigate = (next: View) => {
     setView(next);
-    if (next === 'history') void loadHistory();
+    if (next === "history") void loadHistory();
     window.scrollTo({ top: 0 });
   };
 
   const begin = () => {
     const now = Date.now();
     const selectedDrills =
-      mode === 'custom'
-        ? customDrills
-        : mode === 'free'
-          ? freeDrills
-          : enabledDrills;
-    const focusedDurationsMs = distributeFocusedDurations(
-      selectedDrills.length,
-    );
+      mode === "custom" ? customDrills : mode === "free" ? freeDrills : enabledDrills;
+    const focusedDurationsMs = distributeFocusedDurations(selectedDrills.length);
     const drill =
-      mode === 'focused'
+      mode === "focused"
         ? selectedDrills[0]
         : chooseMixedDrill(emptyDrillCounts(), [], Math.random, selectedDrills);
     const question = generateQuestion(drill);
@@ -331,20 +290,18 @@ export function NimbleApp() {
       focusedDurationsMs,
       startedAt: new Date(now).toISOString(),
       startedAtEpochMs: now,
-      deadlineEpochMs:
-        mode === 'free' ? Number.MAX_SAFE_INTEGER : now + SESSION_DURATION_MS,
+      deadlineEpochMs: mode === "free" ? Number.MAX_SAFE_INTEGER : now + SESSION_DURATION_MS,
       pausedDurationMs: 0,
-      currentDrillIndex: mode === 'focused' ? 0 : selectedDrills.indexOf(drill),
+      currentDrillIndex: mode === "focused" ? 0 : selectedDrills.indexOf(drill),
       segmentDeadlineEpochMs:
-        mode === 'free'
+        mode === "free"
           ? Number.MAX_SAFE_INTEGER
-          : now +
-            (mode === 'focused' ? focusedDurationsMs[0] : SESSION_DURATION_MS),
+          : now + (mode === "focused" ? focusedDurationsMs[0] : SESSION_DURATION_MS),
       currentQuestion: question,
       questionShownAtEpochMs: now,
       responses: [],
       mixedCounts: emptyDrillCounts(),
-      recentDrills: mode === 'focused' ? [] : [drill],
+      recentDrills: mode === "focused" ? [] : [drill],
       slowThresholdMs: Math.round(settings.slowThresholdSeconds * 1000),
     };
     saveOnboardingPreferences(localStorage, {
@@ -356,7 +313,7 @@ export function NimbleApp() {
     saveActiveSession(localStorage, session);
     setRecovered(false);
     setActive(session);
-    setView('session');
+    setView("session");
   };
 
   const updateSettings = (next: Settings) => {
@@ -368,11 +325,11 @@ export function NimbleApp() {
     clearActiveSession(localStorage);
     setActive(null);
     setRecovered(false);
-    setSaveWarning('');
-    setView('home');
+    setSaveWarning("");
+    setView("home");
   };
 
-  if (view === 'session' && active) {
+  if (view === "session" && active) {
     return (
       <SessionScreen
         session={active}
@@ -388,7 +345,7 @@ export function NimbleApp() {
     );
   }
 
-  if (view === 'onboarding')
+  if (view === "onboarding")
     return (
       <Onboarding
         mode={mode}
@@ -400,50 +357,44 @@ export function NimbleApp() {
         onCustomDrills={setCustomDrills}
         onFreeDrills={setFreeDrills}
         onStart={begin}
-        onBack={() => navigate('home')}
+        onBack={() => navigate("home")}
       />
     );
-  if (view === 'history')
+  if (view === "history")
     return (
       <HistoryScreen
         items={history}
         error={historyError}
-        onBack={() => navigate('home')}
+        onBack={() => navigate("home")}
         onSelect={async (id) => {
-          const response = await fetch(
-            `/api/sessions/${encodeURIComponent(id)}`,
-          );
+          const response = await fetch(`/api/sessions/${encodeURIComponent(id)}`);
           if (response.ok) {
             const data = (await response.json()) as { report: Report };
             setReport(data.report);
-            setSaveWarning('');
-            navigate('report');
+            setSaveWarning("");
+            navigate("report");
           }
         }}
       />
     );
-  if (view === 'settings')
+  if (view === "settings")
     return (
       <SettingsScreen
         settings={settings}
         onChange={updateSettings}
-        onBack={() => navigate('home')}
+        onBack={() => navigate("home")}
       />
     );
-  if (view === 'report' && report)
+  if (view === "report" && report)
     return (
-      <ReportScreen
-        report={report}
-        saveWarning={saveWarning}
-        onBack={() => navigate('home')}
-      />
+      <ReportScreen report={report} saveWarning={saveWarning} onBack={() => navigate("home")} />
     );
 
   return (
     <HomeScreen
       history={history}
       error={historyError}
-      onStart={() => navigate('onboarding')}
+      onStart={() => navigate("onboarding")}
       onNavigate={navigate}
     />
   );
@@ -472,8 +423,7 @@ function HomeScreen({
             <div className="today-complete">
               <Check /> <span>Today’s session completed</span>
               <strong>
-                {percent(today.accuracy)} ·{' '}
-                {formatSeconds(today.averageResponseTimeMs)} avg
+                {percent(today.accuracy)} · {formatSeconds(today.averageResponseTimeMs)} avg
               </strong>
             </div>
           )}
@@ -487,7 +437,7 @@ function HomeScreen({
               <p className="eyebrow">Recent progress</p>
               <h2>Last seven sessions</h2>
             </div>
-            <button onClick={() => onNavigate('history')}>
+            <button onClick={() => onNavigate("history")}>
               View all <ArrowRight />
             </button>
           </div>
@@ -564,28 +514,16 @@ function Onboarding({
   onBack: () => void;
 }) {
   const selectedDrills =
-    mode === 'custom'
-      ? customDrills
-      : mode === 'free'
-        ? freeDrills
-        : enabledDrills;
+    mode === "custom" ? customDrills : mode === "free" ? freeDrills : enabledDrills;
   const setSelectedDrills =
-    mode === 'custom'
-      ? onCustomDrills
-      : mode === 'free'
-        ? onFreeDrills
-        : onEnabledDrills;
-  const needsSelection = mode === 'custom' || mode === 'free';
-  const setPreset = (drills: readonly DrillType[]) =>
-    setSelectedDrills([...drills]);
+    mode === "custom" ? onCustomDrills : mode === "free" ? onFreeDrills : onEnabledDrills;
+  const setPreset = (drills: readonly DrillType[]) => setSelectedDrills([...drills]);
   const toggle = (drill: DrillType) => {
     if (selectedDrills.includes(drill)) {
       if (selectedDrills.length > 1)
         setSelectedDrills(selectedDrills.filter((item) => item !== drill));
     } else {
-      setSelectedDrills(
-        DRILL_TYPES.filter((item) => [...selectedDrills, drill].includes(item)),
-      );
+      setSelectedDrills(DRILL_TYPES.filter((item) => [...selectedDrills, drill].includes(item)));
     }
   };
   const modes: Array<{
@@ -594,24 +532,24 @@ function Onboarding({
     description: string;
   }> = [
     {
-      value: 'focused',
-      title: 'Focused',
-      description: 'One selected skill at a time, sharing 10 minutes.',
+      value: "focused",
+      title: "Focused",
+      description: "One selected skill at a time, sharing 10 minutes.",
     },
     {
-      value: 'mixed',
-      title: 'Mixed',
-      description: 'All selected skills interleaved for 10 minutes.',
+      value: "mixed",
+      title: "Mixed",
+      description: "All selected skills interleaved for 10 minutes.",
     },
     {
-      value: 'custom',
-      title: 'Custom 10-Min',
-      description: 'Choose exactly what to practise, mixed for 10 minutes.',
+      value: "custom",
+      title: "Custom 10-Min",
+      description: "Choose exactly what to practise, mixed for 10 minutes.",
     },
     {
-      value: 'free',
-      title: 'Free Practice',
-      description: 'Choose skills and continue until you finish.',
+      value: "free",
+      title: "Free Practice",
+      description: "Choose skills and continue until you finish.",
     },
   ];
   return (
@@ -622,20 +560,13 @@ function Onboarding({
         </button>
         <p className="eyebrow">Choose practice style</p>
         <h1>How do you want to practice today?</h1>
-        <div
-          className="mode-grid"
-          role="radiogroup"
-          aria-label="Practice style"
-        >
+        <div className="mode-grid" role="radiogroup" aria-label="Practice style">
           {modes.map((option, index) => (
             <button
               key={option.value}
               role="radio"
               aria-checked={mode === option.value}
-              className={[
-                'mode-card',
-                mode === option.value ? 'selected' : '',
-              ].join(' ')}
+              className={["mode-card", mode === option.value ? "selected" : ""].join(" ")}
               onClick={() => onMode(option.value)}
             >
               <span className="mode-number">0{index + 1}</span>
@@ -644,7 +575,7 @@ function Onboarding({
               </span>
               <h2>{option.title}</h2>
               <p>{option.description}</p>
-              {option.value === 'mixed' && (
+              {option.value === "mixed" && (
                 <div className="mixed-sample">
                   <span>7 � 8</span>
                   <span>6.4 � 100</span>
@@ -654,11 +585,8 @@ function Onboarding({
             </button>
           ))}
         </div>
-        {needsSelection && (
-          <section
-            className="practice-areas"
-            aria-labelledby="practice-areas-title"
-          >
+        {
+          <section className="practice-areas" aria-labelledby="practice-areas-title">
             <div className="section-heading">
               <div>
                 <p className="eyebrow">Practice areas</p>
@@ -677,27 +605,47 @@ function Onboarding({
               </button>
             </div>
             <div className="drill-toggle-grid">
-              {DRILL_TYPES.map((drill) => (
+              {STANDARD_DRILLS.map((drill) => (
                 <button
                   type="button"
                   key={drill}
-                  className={selectedDrills.includes(drill) ? 'selected' : ''}
+                  className={selectedDrills.includes(drill) ? "selected" : ""}
                   aria-pressed={selectedDrills.includes(drill)}
                   onClick={() => toggle(drill)}
                 >
-                  <span>
-                    {selectedDrills.includes(drill) ? <Check /> : null}
-                  </span>
+                  <span>{selectedDrills.includes(drill) ? <Check /> : null}</span>
                   {DRILL_LABELS[drill]}
                 </button>
               ))}
             </div>
+            <div className="negative-drills">
+              <h3>Negative numbers</h3>
+              <p>Single-digit numbers · whole-number division</p>
+              <div className="preset-row">
+                <button type="button" onClick={() => setPreset(NEGATIVE_DRILLS)}>
+                  Select negative numbers
+                </button>
+              </div>
+              <div className="drill-toggle-grid">
+                {NEGATIVE_DRILLS.map((drill) => (
+                  <button
+                    type="button"
+                    key={drill}
+                    className={selectedDrills.includes(drill) ? "selected" : ""}
+                    aria-pressed={selectedDrills.includes(drill)}
+                    onClick={() => toggle(drill)}
+                  >
+                    <span>{selectedDrills.includes(drill) ? <Check /> : null}</span>
+                    {DRILL_LABELS[drill].replace("Negative ", "")}
+                  </button>
+                ))}
+              </div>
+            </div>
           </section>
-        )}
+        }
         <p className="ten-minutes">
-          <Timer /> {mode === 'free' ? 'No time limit' : '10 minutes total'} �{' '}
-          {selectedDrills.length}{' '}
-          {selectedDrills.length === 1 ? 'area' : 'areas'}
+          <Timer /> {mode === "free" ? "No time limit" : "10 minutes total"} �{" "}
+          {selectedDrills.length} {selectedDrills.length === 1 ? "area" : "areas"}
         </p>
         <Button className="start-session" onClick={onStart}>
           Start <ArrowRight />
@@ -707,10 +655,7 @@ function Onboarding({
   );
 }
 
-function transitionFocused(
-  session: ActiveSession,
-  index: number,
-): ActiveSession {
+function transitionFocused(session: ActiveSession, index: number): ActiveSession {
   const drill = session.enabledDrills[index];
   const next = {
     ...session,
@@ -718,17 +663,8 @@ function transitionFocused(
     segmentDeadlineEpochMs:
       session.startedAtEpochMs +
       focusedSegmentStartOffset(session.focusedDurationsMs, index + 1) +
-      Math.max(
-        0,
-        session.deadlineEpochMs -
-          session.startedAtEpochMs -
-          SESSION_DURATION_MS,
-      ),
-    currentQuestion: generateQuestion(
-      drill,
-      Math.random,
-      questionKey(session.currentQuestion),
-    ),
+      Math.max(0, session.deadlineEpochMs - session.startedAtEpochMs - SESSION_DURATION_MS),
+    currentQuestion: generateQuestion(drill, Math.random, questionKey(session.currentQuestion)),
     questionShownAtEpochMs: Date.now(),
   };
   return next;
@@ -750,18 +686,17 @@ function SessionScreen({
   onStop: () => void;
 }) {
   const [now, setNow] = useState(Date.now());
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<{ correct: string } | null>(null);
   const [attemptsUsed, setAttemptsUsed] = useState(0);
-  const [retryMessage, setRetryMessage] = useState('');
+  const [retryMessage, setRetryMessage] = useState("");
   const [stopPrompt, setStopPrompt] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const locked = useRef(false);
   const shownAtPerformance = useRef(performance.now());
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSubmit = useRef<AutoSubmitController | null>(null);
-  if (autoSubmit.current === null)
-    autoSubmit.current = new AutoSubmitController();
+  if (autoSubmit.current === null) autoSubmit.current = new AutoSubmitController();
   const pauseStartedPerformance = useRef<number | null>(null);
   const resumeAfterStopCancel = useRef(false);
   const sessionRef = useRef(session);
@@ -770,28 +705,20 @@ function SessionScreen({
   useLayoutEffect(() => {
     autoSubmit.current?.cancel();
     shownAtPerformance.current = performance.now();
-    setAnswer('');
+    setAnswer("");
     setAttemptsUsed(0);
-    setRetryMessage('');
+    setRetryMessage("");
     pauseStartedPerformance.current =
-      sessionRef.current.pausedAtEpochMs === undefined
-        ? null
-        : performance.now();
-    if (sessionRef.current.pausedAtEpochMs === undefined)
-      inputRef.current?.focus();
+      sessionRef.current.pausedAtEpochMs === undefined ? null : performance.now();
+    if (sessionRef.current.pausedAtEpochMs === undefined) inputRef.current?.focus();
   }, [session.currentQuestion.id]);
 
   const advanceQuestion = useCallback((base: ActiveSession) => {
     const previous = questionKey(base.currentQuestion);
     let drill = base.currentQuestion.drillType;
     let recent = base.recentDrills;
-    if (base.trainingMode !== 'focused') {
-      drill = chooseMixedDrill(
-        base.mixedCounts,
-        recent,
-        Math.random,
-        base.enabledDrills,
-      );
+    if (base.trainingMode !== "focused") {
+      drill = chooseMixedDrill(base.mixedCounts, recent, Math.random, base.enabledDrills);
       recent = [...recent, drill].slice(-6);
     }
     const exposure: Record<string, number> = {};
@@ -812,17 +739,14 @@ function SessionScreen({
       setNow(currentNow);
       const current = sessionRef.current;
       if (current.pausedAtEpochMs !== undefined) return;
-      if (
-        current.trainingMode !== 'free' &&
-        currentNow >= current.deadlineEpochMs
-      ) {
+      if (current.trainingMode !== "free" && currentNow >= current.deadlineEpochMs) {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
         autoSubmit.current?.cancel();
         locked.current = true;
         void onFinish(current);
         return;
       }
-      if (current.trainingMode === 'focused') {
+      if (current.trainingMode === "focused") {
         const expected = focusedDrillIndex(
           activeElapsedMs(current, currentNow),
           current.focusedDurationsMs,
@@ -833,8 +757,8 @@ function SessionScreen({
           locked.current = false;
           setFeedback(null);
           setAttemptsUsed(0);
-          setRetryMessage('');
-          setAnswer('');
+          setRetryMessage("");
+          setAnswer("");
           onChange(transitionFocused(current, expected));
         }
       }
@@ -859,7 +783,7 @@ function SessionScreen({
     const current = sessionRef.current;
     if (current.pausedAtEpochMs !== undefined) return;
     autoSubmit.current?.cancel();
-    setAnswer('');
+    setAnswer("");
     pauseStartedPerformance.current = performance.now();
     onChange(pauseActiveSession(current, Date.now()));
   };
@@ -880,8 +804,8 @@ function SessionScreen({
   const requestStop = () => {
     const current = sessionRef.current;
     autoSubmit.current?.cancel();
-    setAnswer('');
-    if (current.trainingMode === 'free') {
+    setAnswer("");
+    if (current.trainingMode === "free") {
       resumeAfterStopCancel.current = false;
       setStopPrompt(true);
       return;
@@ -901,49 +825,41 @@ function SessionScreen({
   const finishFreeSession = () => {
     if (locked.current) return;
     autoSubmit.current?.cancel();
-    setAnswer('');
+    setAnswer("");
     locked.current = true;
     void onFinish(sessionRef.current);
   };
 
   const attemptAnswer = useCallback(
     (submitted: string, questionId: string, submittedAtMs: number) => {
-      if (locked.current || submitted.trim() === '') return;
+      if (locked.current || submitted.trim() === "") return;
       const current = sessionRef.current;
       if (
         current.currentQuestion.id !== questionId ||
         current.pausedAtEpochMs !== undefined ||
         Date.now() >= current.deadlineEpochMs ||
-        (current.trainingMode === 'focused' &&
-          Date.now() >= current.segmentDeadlineEpochMs)
+        (current.trainingMode === "focused" && Date.now() >= current.segmentDeadlineEpochMs)
       ) {
         autoSubmit.current?.cancel();
         return;
       }
 
       const question = current.currentQuestion;
-      const result = resolveAnswerAttempt(
-        submitted,
-        question.correctAnswerText,
-        attemptsUsed,
-      );
-      if (result.outcome === 'retry') {
+      const result = resolveAnswerAttempt(submitted, question.correctAnswerText, attemptsUsed);
+      if (result.outcome === "retry") {
         playWrong();
         setAttemptsUsed(result.attemptsUsed);
         setRetryMessage(
-          `Try again · ${result.attemptsRemaining} ${result.attemptsRemaining === 1 ? 'try' : 'tries'} left`,
+          `Try again · ${result.attemptsRemaining} ${result.attemptsRemaining === 1 ? "try" : "tries"} left`,
         );
-        setAnswer('');
+        setAnswer("");
         requestAnimationFrame(() => inputRef.current?.focus());
         return;
       }
 
       autoSubmit.current?.cancel();
       locked.current = true;
-      const responseTimeMs = Math.max(
-        0,
-        submittedAtMs - shownAtPerformance.current,
-      );
+      const responseTimeMs = Math.max(0, submittedAtMs - shownAtPerformance.current);
       const response: ResponseRecord = {
         id: newId(),
         drillType: question.drillType,
@@ -954,7 +870,7 @@ function SessionScreen({
         submittedAnswer: Number(submitted),
         submittedAnswerText: submitted,
         metadata: question.metadata,
-        isCorrect: result.outcome === 'correct',
+        isCorrect: result.outcome === "correct",
         responseTimeMs,
         isSlow: isSlowResponse(responseTimeMs, current.slowThresholdMs),
         answeredAt: new Date().toISOString(),
@@ -967,8 +883,8 @@ function SessionScreen({
         mixedCounts: counts,
       };
       onChange(recorded);
-      setAnswer('');
-      setRetryMessage('');
+      setAnswer("");
+      setRetryMessage("");
 
       if (!response.isCorrect) {
         playWrong();
@@ -977,10 +893,7 @@ function SessionScreen({
         });
         feedbackTimer.current = setTimeout(() => {
           const latest = sessionRef.current;
-          if (
-            latest.trainingMode === 'free' ||
-            Date.now() < latest.deadlineEpochMs
-          )
+          if (latest.trainingMode === "free" || Date.now() < latest.deadlineEpochMs)
             onChange(advanceQuestion(latest));
           setFeedback(null);
           locked.current = false;
@@ -999,8 +912,7 @@ function SessionScreen({
       autoSubmit.current?.schedule(
         nextAnswer,
         current.currentQuestion.id,
-        ({ value, questionId, submittedAtMs }) =>
-          attemptAnswer(value, questionId, submittedAtMs),
+        ({ value, questionId, submittedAtMs }) => attemptAnswer(value, questionId, submittedAtMs),
       );
     },
     [attemptAnswer],
@@ -1017,15 +929,14 @@ function SessionScreen({
   const drill = session.currentQuestion.drillType;
   const effectiveNow = session.pausedAtEpochMs ?? now;
   const remaining =
-    session.trainingMode === 'free'
+    session.trainingMode === "free"
       ? activeElapsedMs(session, now)
-      : session.trainingMode === 'focused'
+      : session.trainingMode === "focused"
         ? Math.max(0, session.segmentDeadlineEpochMs - effectiveNow)
         : Math.max(0, session.deadlineEpochMs - effectiveNow);
   const elapsed = activeElapsedMs(session, now);
   const drillQuestionNumber =
-    session.responses.filter((response) => response.drillType === drill)
-      .length + 1;
+    session.responses.filter((response) => response.drillType === drill).length + 1;
 
   return (
     <div className="session-screen">
@@ -1033,22 +944,18 @@ function SessionScreen({
         <span className="session-brand">Nimble</span>
         <div className="session-heading">
           <span>
-            {session.trainingMode === 'focused'
-              ? 'Focused'
-              : session.trainingMode === 'mixed'
-                ? 'Mixed'
-                : session.trainingMode === 'custom'
-                  ? 'Custom 10-Min'
-                  : 'Free'}{' '}
+            {session.trainingMode === "focused"
+              ? "Focused"
+              : session.trainingMode === "mixed"
+                ? "Mixed"
+                : session.trainingMode === "custom"
+                  ? "Custom 10-Min"
+                  : "Free"}{" "}
             practice
           </span>
           <div className="session-controls">
             <button
-              onClick={
-                session.pausedAtEpochMs === undefined
-                  ? pauseSession
-                  : resumeSession
-              }
+              onClick={session.pausedAtEpochMs === undefined ? pauseSession : resumeSession}
               disabled={Boolean(feedback)}
             >
               {session.pausedAtEpochMs === undefined ? (
@@ -1062,20 +969,17 @@ function SessionScreen({
               )}
             </button>
             <button onClick={requestStop} disabled={Boolean(feedback)}>
-              <Square />{' '}
-              {session.trainingMode === 'free' ? 'Finish session' : 'Stop'}
+              <Square /> {session.trainingMode === "free" ? "Finish session" : "Stop"}
             </button>
           </div>
         </div>
       </header>
-      {session.trainingMode !== 'free' && (
+      {session.trainingMode !== "free" && (
         <div
           className="overall-track"
           aria-label={`${Math.round((elapsed / SESSION_DURATION_MS) * 100)}% complete`}
         >
-          <span
-            style={{ width: `${(elapsed / SESSION_DURATION_MS) * 100}%` }}
-          />
+          <span style={{ width: `${(elapsed / SESSION_DURATION_MS) * 100}%` }} />
         </div>
       )}
       {(session.pausedAtEpochMs !== undefined || stopPrompt) && (
@@ -1090,33 +994,24 @@ function SessionScreen({
               <>
                 <p className="eyebrow">End practice</p>
                 <h2 id="session-dialog-title">
-                  {session.trainingMode === 'free'
-                    ? 'Finish this practice session?'
-                    : 'Stop this session?'}
+                  {session.trainingMode === "free"
+                    ? "Finish this practice session?"
+                    : "Stop this session?"}
                 </h2>
                 <p>
-                  {session.trainingMode === 'free'
-                    ? 'Completed responses will be saved and your report will open.'
-                    : 'Your unfinished responses will not be saved to history.'}
+                  {session.trainingMode === "free"
+                    ? "Completed responses will be saved and your report will open."
+                    : "Your unfinished responses will not be saved to history."}
                 </p>
                 <div className="session-dialog-actions">
-                  <button
-                    className="session-dialog-secondary"
-                    onClick={cancelStop}
-                  >
+                  <button className="session-dialog-secondary" onClick={cancelStop}>
                     Keep practicing
                   </button>
                   <Button
                     className="session-dialog-primary"
-                    onClick={
-                      session.trainingMode === 'free'
-                        ? finishFreeSession
-                        : onStop
-                    }
+                    onClick={session.trainingMode === "free" ? finishFreeSession : onStop}
                   >
-                    {session.trainingMode === 'free'
-                      ? 'Finish'
-                      : 'Stop session'}
+                    {session.trainingMode === "free" ? "Finish" : "Stop session"}
                   </Button>
                 </div>
               </>
@@ -1125,10 +1020,7 @@ function SessionScreen({
                 <p className="eyebrow">Practice paused</p>
                 <h2 id="session-dialog-title">Take your time.</h2>
                 <p>Active practice will continue when you resume.</p>
-                <Button
-                  className="session-dialog-primary"
-                  onClick={resumeSession}
-                >
+                <Button className="session-dialog-primary" onClick={resumeSession}>
                   Resume <Play />
                 </Button>
               </>
@@ -1158,26 +1050,40 @@ function SessionScreen({
             id="answer"
             value={answer}
             onChange={(event) => {
-              const nextAnswer = sanitizeDecimalInput(event.target.value).slice(
-                0,
-                12,
-              );
-              setRetryMessage('');
+              const nextAnswer = sanitizeDecimalInput(event.target.value).slice(0, 12);
+              setRetryMessage("");
               setAnswer(nextAnswer);
               scheduleAutoSubmit(nextAnswer);
             }}
             disabled={
-              Boolean(feedback) ||
-              Boolean(stopPrompt) ||
-              session.pausedAtEpochMs !== undefined
+              Boolean(feedback) || Boolean(stopPrompt) || session.pausedAtEpochMs !== undefined
             }
             inputMode="decimal"
-            pattern="[0-9]*[.]?[0-9]*"
+            pattern="-?[0-9]*[.]?[0-9]*"
             autoComplete="off"
             maxLength={12}
             className="answer-input"
             aria-describedby="answer-hint"
           />
+          {drill.startsWith("negative") && (
+            <button
+              type="button"
+              className="sign-toggle"
+              aria-label="Toggle negative sign"
+              disabled={
+                Boolean(feedback) || Boolean(stopPrompt) || session.pausedAtEpochMs !== undefined
+              }
+              onClick={() => {
+                const nextAnswer = answer.startsWith("-") ? answer.slice(1) : `-${answer}`;
+                setRetryMessage("");
+                setAnswer(nextAnswer);
+                scheduleAutoSubmit(nextAnswer);
+                inputRef.current?.focus();
+              }}
+            >
+              ±
+            </button>
+          )}
         </div>
         <div id="answer-hint" className="answer-hint" aria-live="assertive">
           {feedback ? (
@@ -1189,17 +1095,11 @@ function SessionScreen({
               <X /> {retryMessage}
             </span>
           ) : (
-            <span>
-              Answers submit automatically · {MAX_ANSWER_ATTEMPTS} tries
-            </span>
+            <span>Answers submit automatically · {MAX_ANSWER_ATTEMPTS} tries</span>
           )}
         </div>
         <div className="timer-block">
-          <span>
-            {session.trainingMode === 'free'
-              ? 'Elapsed time'
-              : 'Time remaining'}
-          </span>
+          <span>{session.trainingMode === "free" ? "Elapsed time" : "Time remaining"}</span>
           <strong>{formatClock(remaining)}</strong>
         </div>
       </main>
@@ -1226,28 +1126,18 @@ function HistoryScreen({
         </button>
         <p className="eyebrow">Archive</p>
         <h1>History</h1>
-        <p className="page-lede">
-          Every completed Nimble session, newest first.
-        </p>
+        <p className="page-lede">Every completed Nimble session, newest first.</p>
         {error && !items.length ? (
           <p className="muted-message">{error}</p>
         ) : (
           <div className="history-list">
             {items.map((item) => (
-              <button
-                key={item.id}
-                className="history-row"
-                onClick={() => onSelect(item.id)}
-              >
+              <button key={item.id} className="history-row" onClick={() => onSelect(item.id)}>
                 <div>
                   <strong>{formatDate(item.completedAt, true)}</strong>
                   <span>{modeLabel(item.trainingMode)}</span>
-                  {item.trainingMode === 'custom' && (
-                    <span>
-                      {item.enabledDrills
-                        .map((drill) => DRILL_LABELS[drill])
-                        .join(', ')}
-                    </span>
+                  {item.trainingMode === "custom" && (
+                    <span>{item.enabledDrills.map((drill) => DRILL_LABELS[drill]).join(", ")}</span>
                   )}
                 </div>
                 <div className="history-metrics">
@@ -1255,8 +1145,7 @@ function HistoryScreen({
                     <strong>{percent(item.accuracy)}</strong> accuracy
                   </span>
                   <span>
-                    <strong>{formatSeconds(item.averageResponseTimeMs)}</strong>{' '}
-                    average
+                    <strong>{formatSeconds(item.averageResponseTimeMs)}</strong> average
                   </span>
                   <span>
                     <strong>{item.slowCount}</strong> slow
@@ -1315,10 +1204,7 @@ function SettingsScreen({
               onChange={(event) =>
                 onChange({
                   ...settings,
-                  slowThresholdSeconds: Math.min(
-                    30,
-                    Math.max(1, Number(event.target.value) || 5),
-                  ),
+                  slowThresholdSeconds: Math.min(30, Math.max(1, Number(event.target.value) || 5)),
                 })
               }
             />
@@ -1342,10 +1228,10 @@ function SettingsScreen({
             <p>Choose how Nimble looks on this device.</p>
           </div>
           <div className="segmented">
-            {(['light', 'dark', 'system'] as const).map((appearance) => (
+            {(["light", "dark", "system"] as const).map((appearance) => (
               <button
                 key={appearance}
-                className={settings.appearance === appearance ? 'active' : ''}
+                className={settings.appearance === appearance ? "active" : ""}
                 onClick={() => onChange({ ...settings, appearance })}
               >
                 {appearance}
@@ -1354,8 +1240,8 @@ function SettingsScreen({
           </div>
         </section>
         <p className="fixed-note">
-          Practice length is always 10 minutes. Focused mode divides the time
-          equally across selected drills; Mixed mode uses one continuous block.
+          Practice length is always 10 minutes. Focused mode divides the time equally across
+          selected drills; Mixed mode uses one continuous block.
         </p>
       </main>
     </Shell>
@@ -1384,40 +1270,27 @@ function ReportScreen({
             <p>{formatDate(report.session.completedAt, true)}</p>
           </div>
           <div className="mode-pill">
-            Practice Style:{' '}
-            <strong className="capitalize">
-              {modeLabel(report.session.trainingMode)}
-            </strong>
+            Practice Style:{" "}
+            <strong className="capitalize">{modeLabel(report.session.trainingMode)}</strong>
             <br />
-            Practice Areas:{' '}
+            Practice Areas:{" "}
             <strong>
-              {report.session.enabledDrills
-                .map((drill) => DRILL_LABELS[drill])
-                .join(', ')}
+              {report.session.enabledDrills.map((drill) => DRILL_LABELS[drill]).join(", ")}
             </strong>
           </div>
         </header>
         {saveWarning && <div className="save-warning">{saveWarning}</div>}
         <section className="overall-stats" aria-label="Overall statistics">
           <Stat value={String(report.totalQuestions)} label="Questions" />
-          {report.session.trainingMode === 'free' && (
-            <Stat
-              value={formatClock(report.session.durationMs)}
-              label="Duration"
-            />
+          {report.session.trainingMode === "free" && (
+            <Stat value={formatClock(report.session.durationMs)} label="Duration" />
           )}
           <Stat
             value={percent(report.accuracy)}
             label={`${report.correctCount} correct · ${report.incorrectCount} incorrect`}
           />
-          <Stat
-            value={formatSeconds(report.averageResponseTimeMs)}
-            label="Average time"
-          />
-          <Stat
-            value={formatSeconds(report.medianResponseTimeMs)}
-            label="Median time"
-          />
+          <Stat value={formatSeconds(report.averageResponseTimeMs)} label="Average time" />
+          <Stat value={formatSeconds(report.medianResponseTimeMs)} label="Median time" />
           <Stat
             value={String(report.slowCount)}
             label={`Over ${report.session.slowThresholdMs / 1000}s`}
@@ -1432,9 +1305,7 @@ function ReportScreen({
           </div>
           <div className="drill-grid">
             {report.drillStats
-              .filter((stats) =>
-                report.session.enabledDrills.includes(stats.drillType),
-              )
+              .filter((stats) => report.session.enabledDrills.includes(stats.drillType))
               .map((stats) => (
                 <article className="drill-card" key={stats.drillType}>
                   <h3>{DRILL_LABELS[stats.drillType]}</h3>
@@ -1520,21 +1391,16 @@ function ReportScreen({
                 <article key={response.id} className="practice-row">
                   <div className="practice-question">
                     <span>{DRILL_LABELS[response.drillType]}</span>
-                    <strong>{response.questionText.replace(' = ?', '')}</strong>
+                    <strong>{response.questionText.replace(" = ?", "")}</strong>
                   </div>
                   <dl>
                     <div>
                       <dt>My answer</dt>
-                      <dd>
-                        {response.submittedAnswerText ??
-                          response.submittedAnswer}
-                      </dd>
+                      <dd>{response.submittedAnswerText ?? response.submittedAnswer}</dd>
                     </div>
                     <div>
                       <dt>Correct</dt>
-                      <dd>
-                        {response.correctAnswerText ?? response.correctAnswer}
-                      </dd>
+                      <dd>{response.correctAnswerText ?? response.correctAnswer}</dd>
                     </div>
                     <div>
                       <dt>Time</dt>
@@ -1542,9 +1408,7 @@ function ReportScreen({
                     </div>
                     <div>
                       <dt>Reason</dt>
-                      <dd className="reason">
-                        {classifyPracticeReason(response)}
-                      </dd>
+                      <dd className="reason">{classifyPracticeReason(response)}</dd>
                     </div>
                   </dl>
                 </article>
@@ -1552,8 +1416,7 @@ function ReportScreen({
             </div>
           ) : (
             <div className="all-clear">
-              <Check /> Nothing flagged. Every answer was correct and within the
-              threshold.
+              <Check /> Nothing flagged. Every answer was correct and within the threshold.
             </div>
           )}
         </section>

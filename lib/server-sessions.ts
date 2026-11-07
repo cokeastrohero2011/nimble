@@ -1,8 +1,8 @@
-import { env } from 'cloudflare:workers';
-import { answersEqual } from './answer-attempts';
-import { normalizeDecimal } from './decimal';
-import { reconstructQuestion } from './questions';
-import { calculateReport, isSlowResponse } from './report';
+import { env } from "cloudflare:workers";
+import { answersEqual } from "./answer-attempts";
+import { normalizeDecimal } from "./decimal";
+import { reconstructQuestion } from "./questions";
+import { calculateReport, isSlowResponse } from "./report";
 import {
   CORE_DRILLS,
   DRILL_TYPES,
@@ -14,7 +14,7 @@ import {
   type ResponseRecord,
   type SessionPayload,
   type TrainingMode,
-} from './nimble-types';
+} from "./nimble-types";
 
 type InputRecord = Partial<ResponseRecord> & { operands?: unknown };
 type SessionRow = {
@@ -49,24 +49,20 @@ type ResponseRow = {
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+  typeof value === "object" && value !== null;
 const isIsoDate = (value: unknown): value is string =>
-  typeof value === 'string' && Number.isFinite(Date.parse(value));
+  typeof value === "string" && Number.isFinite(Date.parse(value));
 const isUuidLike = (value: unknown): value is string =>
-  typeof value === 'string' && value.length >= 8 && value.length <= 80;
+  typeof value === "string" && value.length >= 8 && value.length <= 80;
 const isTrainingMode = (value: unknown): value is TrainingMode =>
-  value === 'focused' ||
-  value === 'mixed' ||
-  value === 'custom' ||
-  value === 'free';
+  value === "focused" || value === "mixed" || value === "custom" || value === "free";
 const isDrill = (value: unknown): value is DrillType =>
-  typeof value === 'string' &&
-  (DRILL_TYPES as readonly string[]).includes(value);
+  typeof value === "string" && (DRILL_TYPES as readonly string[]).includes(value);
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 
 function parseEnabled(value: string | null | undefined): DrillType[] {
   try {
-    const parsed = JSON.parse(value ?? '[]') as unknown[];
+    const parsed = JSON.parse(value ?? "[]") as unknown[];
     const valid = parsed.filter(isDrill);
     return valid.length ? [...new Set(valid)] : [...CORE_DRILLS];
   } catch {
@@ -74,11 +70,9 @@ function parseEnabled(value: string | null | undefined): DrillType[] {
   }
 }
 
-function parseMetadata(
-  value: string | undefined,
-): QuestionMetadata | undefined {
+function parseMetadata(value: string | undefined): QuestionMetadata | undefined {
   try {
-    const parsed = JSON.parse(value ?? '{}') as QuestionMetadata;
+    const parsed = JSON.parse(value ?? "{}") as QuestionMetadata;
     return Array.isArray(parsed.strategyTags) ? parsed : undefined;
   } catch {
     return undefined;
@@ -88,46 +82,43 @@ function parseMetadata(
 function validateOperands(drill: DrillType, value: unknown): Operands | null {
   if (!isObject(value)) return null;
   const { a, b, missingSide, decimalValue, factor } = value;
-  if (
-    typeof a !== 'number' ||
-    !Number.isFinite(a) ||
-    typeof b !== 'number' ||
-    !Number.isFinite(b)
-  )
+  if (typeof a !== "number" || !Number.isFinite(a) || typeof b !== "number" || !Number.isFinite(b))
     return null;
-  if (
-    missingSide !== undefined &&
-    missingSide !== 'left' &&
-    missingSide !== 'right'
-  )
-    return null;
-  if (drill === 'addition' || drill === 'multiplication') {
-    return isInteger(a) && isInteger(b) && a >= 2 && a <= 9 && b >= 2 && b <= 9
+  if (missingSide !== undefined && missingSide !== "left" && missingSide !== "right") return null;
+  if (drill.startsWith("negative")) {
+    return isInteger(a) &&
+      isInteger(b) &&
+      Math.abs(a) <= 9 &&
+      Math.abs(b) <= 9 &&
+      a !== 1 &&
+      b !== 1 &&
+      (a < 0 || b < 0) &&
+      (drill !== "negativeDivision" || (b !== 0 && a % b === 0))
       ? { a, b }
       : null;
   }
-  if (drill === 'subtraction') {
-    return isInteger(a) && isInteger(b) && a >= 2 && a <= 9 && b >= 2 && b <= a
-      ? { a, b }
-      : null;
+  if (drill === "addition" || drill === "multiplication") {
+    return isInteger(a) && isInteger(b) && a >= 2 && a <= 9 && b >= 2 && b <= 9 ? { a, b } : null;
   }
-  if (drill === 'bonds10' || drill === 'bonds100') {
-    const total = drill === 'bonds10' ? 10 : 100;
-    const max = drill === 'bonds10' ? 8 : 98;
+  if (drill === "subtraction") {
+    return isInteger(a) && isInteger(b) && a >= 2 && a <= 9 && b >= 2 && b <= a ? { a, b } : null;
+  }
+  if (drill === "bonds10" || drill === "bonds100") {
+    const total = drill === "bonds10" ? 10 : 100;
+    const max = drill === "bonds10" ? 8 : 98;
     return isInteger(a) &&
       isInteger(b) &&
       a >= 2 &&
       a <= max &&
       b === total - a &&
-      (missingSide === 'left' || missingSide === 'right')
+      (missingSide === "left" || missingSide === "right")
       ? { a, b, missingSide }
       : null;
   }
-  const normalized =
-    typeof decimalValue === 'string' ? normalizeDecimal(decimalValue) : null;
+  const normalized = typeof decimalValue === "string" ? normalizeDecimal(decimalValue) : null;
   if (
     !normalized ||
-    normalized === '1' ||
+    normalized === "1" ||
     !isInteger(factor) ||
     ![10, 100, 1000].includes(factor) ||
     b !== factor ||
@@ -137,26 +128,18 @@ function validateOperands(drill: DrillType, value: unknown): Operands | null {
   return { a, b, decimalValue: normalized, factor: factor as 10 | 100 | 1000 };
 }
 
-function validateResponse(
-  input: InputRecord,
-  thresholdMs: number,
-): ResponseRecord | null {
+function validateResponse(input: InputRecord, thresholdMs: number): ResponseRecord | null {
   if (!isUuidLike(input.id) || !isDrill(input.drillType)) return null;
   const operands = validateOperands(input.drillType, input.operands);
   if (!operands) return null;
   const expected = reconstructQuestion(input.drillType, operands);
   const submittedText =
-    typeof input.submittedAnswerText === 'string'
+    typeof input.submittedAnswerText === "string"
       ? normalizeDecimal(input.submittedAnswerText)
-      : typeof input.submittedAnswer === 'number' &&
-          Number.isFinite(input.submittedAnswer)
+      : typeof input.submittedAnswer === "number" && Number.isFinite(input.submittedAnswer)
         ? normalizeDecimal(String(input.submittedAnswer))
         : null;
-  if (
-    !submittedText ||
-    submittedText.length > 32 ||
-    input.questionText !== expected.questionText
-  )
+  if (!submittedText || submittedText.length > 32 || input.questionText !== expected.questionText)
     return null;
   if (
     input.correctAnswerText !== undefined &&
@@ -169,7 +152,7 @@ function validateResponse(
   )
     return null;
   if (
-    typeof input.responseTimeMs !== 'number' ||
+    typeof input.responseTimeMs !== "number" ||
     !Number.isFinite(input.responseTimeMs) ||
     input.responseTimeMs < 0 ||
     input.responseTimeMs > 600_000
@@ -196,12 +179,7 @@ function validateResponse(
 }
 
 export function validateSessionPayload(input: unknown): SessionPayload | null {
-  if (
-    !isObject(input) ||
-    !isUuidLike(input.id) ||
-    !isTrainingMode(input.trainingMode)
-  )
-    return null;
+  if (!isObject(input) || !isUuidLike(input.id) || !isTrainingMode(input.trainingMode)) return null;
   if (!Array.isArray(input.enabledDrills)) return null;
   const enabledDrills = input.enabledDrills.filter(isDrill);
   if (
@@ -215,7 +193,7 @@ export function validateSessionPayload(input: unknown): SessionPayload | null {
     !isIsoDate(input.completedAt) ||
     !isInteger(input.durationMs) ||
     input.durationMs < 0 ||
-    (input.trainingMode !== 'free' && input.durationMs !== 600_000)
+    (input.trainingMode !== "free" && input.durationMs !== 600_000)
   )
     return null;
   if (
@@ -224,13 +202,11 @@ export function validateSessionPayload(input: unknown): SessionPayload | null {
     input.slowThresholdMs > 30_000
   )
     return null;
-  if (!Array.isArray(input.responses) || input.responses.length > 10_000)
-    return null;
+  if (!Array.isArray(input.responses) || input.responses.length > 10_000) return null;
   const started = Date.parse(input.startedAt);
   const completed = Date.parse(input.completedAt);
   if (completed < started) return null;
-  if (input.trainingMode !== 'free' && completed - started < 590_000)
-    return null;
+  if (input.trainingMode !== "free" && completed - started < 590_000) return null;
   const responses = input.responses.map((row) =>
     validateResponse(row as InputRecord, input.slowThresholdMs as number),
   );
@@ -319,9 +295,7 @@ export async function listSessions(): Promise<HistoryItem[]> {
     correctCount: row.correct_count,
     incorrectCount: row.incorrect_count,
     slowCount: row.slow_count,
-    accuracy: row.total_questions
-      ? (row.correct_count / row.total_questions) * 100
-      : 0,
+    accuracy: row.total_questions ? (row.correct_count / row.total_questions) * 100 : 0,
     averageResponseTimeMs: row.average_response_time_ms,
   }));
 }
@@ -334,8 +308,7 @@ const mapResponse = (row: ResponseRow): ResponseRecord => ({
   correctAnswer: row.correct_answer,
   correctAnswerText: row.correct_answer_text || String(row.correct_answer),
   submittedAnswer: row.submitted_answer,
-  submittedAnswerText:
-    row.submitted_answer_text || String(row.submitted_answer),
+  submittedAnswerText: row.submitted_answer_text || String(row.submitted_answer),
   metadata: parseMetadata(row.metadata_json),
   isCorrect: Boolean(row.is_correct),
   responseTimeMs: row.response_time_ms,
@@ -382,6 +355,6 @@ export async function getHistoricalResponses(
       .all<ResponseRow>();
   return result.results.map((row) => ({
     ...mapResponse(row),
-    sessionId: row.session_id ?? '',
+    sessionId: row.session_id ?? "",
   }));
 }
