@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1038,8 +1038,12 @@ function SessionScreen({
           <span>{DRILL_LABELS[drill]}</span>
           <span>Question {drillQuestionNumber}</span>
         </div>
-        <div className="question" aria-live="polite">
-          {session.currentQuestion.questionText}
+        <div
+          className="question"
+          aria-live="polite"
+          style={{ "--question-length": session.currentQuestion.questionText.length } as CSSProperties}
+        >
+          {session.currentQuestion.questionText.replace(/-(?=\d)/g, "−")}
         </div>
         <div className="answer-form">
           <label htmlFor="answer" className="sr-only">
@@ -1391,7 +1395,7 @@ function ReportScreen({
                 <article key={response.id} className="practice-row">
                   <div className="practice-question">
                     <span>{DRILL_LABELS[response.drillType]}</span>
-                    <strong>{response.questionText.replace(" = ?", "")}</strong>
+                    <strong>{response.questionText.replace(" = ?", "").replace(/-(?=\d)/g, "−")}</strong>
                   </div>
                   <dl>
                     <div>

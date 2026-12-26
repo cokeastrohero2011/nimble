@@ -452,7 +452,7 @@ export function ReportRoute({ id }: { id: string }) {
                 <article key={response.id} className="practice-row">
                   <div className="practice-question">
                     <span>{DRILL_LABELS[response.drillType]}</span>
-                    <strong>{response.questionText.replace(' = ?', '')}</strong>
+                    <strong>{response.questionText.replace(' = ?', '').replace(/-(?=\d)/g, '−')}</strong>
                   </div>
                   <dl>
                     <div>
