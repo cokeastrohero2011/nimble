@@ -5,9 +5,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: Arial, Helvetica, sans-serif;
-  --font-serif: Arial, Helvetica, sans-serif;
-  --font-mono: Arial, Helvetica, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -74,7 +71,13 @@ body {
   min-height: 100%;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -122,10 +125,10 @@ button {
   border: 0;
   padding: 8px 0;
   cursor: pointer;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: 25px;
   font-weight: 600;
-  letter-spacing: normal;
+  letter-spacing: -0.04em;
 }
 .topbar nav {
   display: flex;
@@ -172,7 +175,7 @@ button {
   right: 5%;
   top: 50%;
   transform: translateY(-54%);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: clamp(160px, 26vw, 360px);
   line-height: 1;
   color: var(--surface-strong);
@@ -190,17 +193,17 @@ button {
 .home h1,
 .page-standard h1,
 .page-narrow h1 {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: clamp(62px, 10vw, 130px);
   font-weight: 500;
   line-height: 0.9;
-  letter-spacing: normal;
+  letter-spacing: -0.06em;
   margin: 0;
   position: relative;
   z-index: 1;
 }
 .home .subtitle {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: clamp(20px, 2.5vw, 32px);
   color: var(--muted);
   margin: 25px 0 36px;
@@ -251,10 +254,10 @@ button {
 }
 .section-heading h2 {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 31px;
   font-weight: 500;
-  letter-spacing: normal;
+  letter-spacing: -0.025em;
 }
 .section-heading button {
   border: 0;
@@ -315,7 +318,7 @@ button {
   color: var(--muted);
 }
 .empty-state span {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 44px;
   color: var(--surface-strong);
 }
@@ -416,7 +419,7 @@ button {
   opacity: 1;
 }
 .mode-card h2 {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 27px;
   margin: 0 0 10px;
   font-weight: 500;
@@ -443,7 +446,7 @@ button {
 .mixed-sample span {
   background: var(--surface);
   padding: 7px 9px;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 13px;
   border-radius: 4px;
 }
@@ -484,11 +487,11 @@ button {
 }
 .session-brand {
   flex-shrink: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   color: var(--foreground);
   font-size: 20px;
   text-transform: none;
-  letter-spacing: normal;
+  letter-spacing: -0.03em;
 }
 .overall-track {
   width: 100%;
@@ -538,7 +541,7 @@ button {
   font-weight: 700;
 }
 .question {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-variant-numeric: tabular-nums;
   /* Leave room for every glyph, especially minus signs and parentheses. */
   font-size: clamp(24px, 10vw, 150px);
@@ -564,7 +567,7 @@ button {
   background: var(--card) !important;
   border: 1px solid var(--border) !important;
   text-align: center;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 31px !important;
   font-variant-numeric: tabular-nums;
 }
@@ -640,7 +643,7 @@ button {
   gap: 7px;
 }
 .history-row > div:first-child strong {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 20px;
   font-weight: 500;
 }
@@ -686,7 +689,7 @@ button {
   margin-top: 50px;
 }
 .settings-card label {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 20px;
 }
 .settings-card p {
@@ -791,7 +794,7 @@ button {
   border-right: 0;
 }
 .stat strong {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-weight: 500;
   font-size: clamp(28px, 3vw, 42px);
   font-variant-numeric: tabular-nums;
@@ -820,7 +823,7 @@ button {
 }
 .drill-card h3 {
   min-height: 45px;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-weight: 500;
   font-size: 18px;
   margin: 0;
@@ -832,7 +835,7 @@ button {
   padding: 24px 0;
 }
 .accuracy-line strong {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 34px;
   font-weight: 500;
 }
@@ -884,7 +887,7 @@ button {
   font-size: 9px;
 }
 .practice-question strong {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, serif;
   font-size: 24px;
   font-weight: 500;
 }
