@@ -72,7 +72,7 @@ const formatClock = (ms: number) => {
 };
 const formatDate = (date: string, long = false) =>
   new Intl.DateTimeFormat(
-    undefined,
+    "en-US",
     long
       ? { month: "long", day: "numeric", year: "numeric" }
       : { month: "short", day: "numeric", year: "numeric" },
@@ -544,7 +544,7 @@ function Onboarding({
     {
       value: "custom",
       title: "Custom 10-Min",
-      description: "Choose exactly what to practise, mixed for 10 minutes.",
+      description: "Choose exactly what to practice, mixed for 10 minutes.",
     },
     {
       value: "free",

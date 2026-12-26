@@ -23,7 +23,7 @@ import { classifyPracticeReason } from '@/lib/report';
 const formatSeconds = (ms: number) => `${(ms / 1000).toFixed(1)} sec`;
 const formatDate = (date: string, long = false) =>
   new Intl.DateTimeFormat(
-    undefined,
+    'en-US',
     long
       ? { month: 'long', day: 'numeric', year: 'numeric' }
       : { month: 'short', day: 'numeric', year: 'numeric' },
